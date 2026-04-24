@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}EmotionAI — Multimodal Sentiment Analysis{% endblock %}
+
+{% block content %}
+<div class="hero">
+  <div class="hero-text">
+    <h1>Multimodal Sentiment Analysis</h1>
+    <p>Upload audio and video to detect emotion and sentiment using deep learning.<br>
+    Powered by wav2vec2 + ResNet50 + CoAttention Transformer.</p>
+    <div class="hero-btns">
+      <a href="{{ url_for('predict_page') }}" class="btn btn-primary btn-lg">Try it now</a>
+      <a href="{{ url_for('about') }}"        class="btn btn-outline btn-lg">Learn more</a>
+    </div>
+  </div>
+</div>
+
+<section class="features-section">
+  <div class="features-grid">
+    <div class="feature-card">
+      <div class="feat-icon">🎵</div>
+      <h3>Audio Modality</h3>
+      <p>wav2vec2-base extracts deep acoustic features from speech — pitch, energy, rhythm — that correlate directly with emotional state.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feat-icon">🎬</div>
+      <h3>Video Modality</h3>
+      <p>ResNet50 processes 8 sampled frames per clip, capturing facial expressions and body language to complement the audio signal.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feat-icon">🧠</div>
+      <h3>CoAttention Fusion</h3>
+      <p>Each modality attends to the other via cross-modal attention. The model learns which signal matters more for each prediction.</p>
+    </div>
+  </div>
+</section>
+
+<section class="stats-section">
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-num">77.9%</div>
+      <div class="stat-label">Sentiment Accuracy</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">58.2%</div>
+      <div class="stat-label">6-Class Emotion Accuracy</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">0.871</div>
+      <div class="stat-label">ROC AUC Score</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">7,442</div>
+      <div class="stat-label">Training Clips (CREMA-D)</div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}EmotionAI — About{% endblock %}
+
+{% block content %}
+<div class="page-content">
+  <h1>About This Project</h1>
+
+  <div class="about-grid">
+    <div class="about-section">
+      <h2>Project Overview</h2>
+      <p>EmotionAI is a multimodal sentiment analysis system built as a final year thesis project.
+      It analyses both audio and video inputs simultaneously to predict emotional state across
+      6 emotion classes and 3 sentiment categories.</p>
+    </div>
+
+    <div class="about-section">
+      <h2>Dataset</h2>
+      <p><strong>CREMA-D</strong> (Crowd-sourced Emotional Multimodal Actors Dataset) contains
+      7,442 clips from 91 actors (48 male, 43 female) speaking 12 sentences across 6 emotions:
+      Anger, Disgust, Fear, Sadness, Neutral, and Happiness.</p>
+      <ul>
+        <li>Video source: hmai11/crema-d (FLV clips)</li>
+        <li>Audio source: ejlok1/cremad (clean WAV files)</li>
+        <li>Split: Actor-based 70/15/15 to prevent data leakage</li>
+      </ul>
+    </div>
+
+    <div class="about-section">
+      <h2>Architecture</h2>
+      <ul>
+        <li><strong>Audio encoder:</strong> facebook/wav2vec2-base → mean pool hidden states → (768,)</li>
+        <li><strong>Video encoder:</strong> ResNet50 (ImageNet) → 8 frame mean → (512,)</li>
+        <li><strong>Fusion:</strong> TwoModalCoAttention × 2 + Residual Gating</li>
+        <li><strong>Refinement:</strong> Transformer Encoder (Pre-LN, 2 layers)</li>
+        <li><strong>Output:</strong> 6 emotion classes → clustered to 3 sentiments</li>
+      </ul>
+    </div>
+
+    <div class="about-section">
+      <h2>Results</h2>
+      <table class="results-table">
+        <thead><tr><th>Metric</th><th>6-Class Emotion</th><th>3-Class Sentiment</th></tr></thead>
+        <tbody>
+          <tr><td>Accuracy</td>  <td>58.15%</td><td>77.86%</td></tr>
+          <tr><td>Macro F1</td>  <td>0.5819</td><td>0.6968</td></tr>
+          <tr><td>ROC AUC</td>   <td>0.8709</td><td>—</td></tr>
+          <tr><td>Cohen κ</td>   <td>0.4978</td><td>—</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="about-section">
+      <h2>Tech Stack</h2>
+      <ul>
+        <li>Python 3.11 · PyTorch 2.x · HuggingFace Transformers</li>
+        <li>Flask · SQLite · Werkzeug</li>
+        <li>librosa · OpenCV · TorchVision</li>
+        <li>Trained on Google Colab T4 GPU</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

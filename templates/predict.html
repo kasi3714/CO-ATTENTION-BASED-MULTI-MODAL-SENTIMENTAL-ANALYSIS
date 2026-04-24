@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block title %}EmotionAI — Analyse{% endblock %}
+
+{% block content %}
+<div class="predict-page">
+  <div class="predict-header">
+    <h1>Multimodal Sentiment Analysis</h1>
+    <p>Upload an audio file and a video file. The AI analyses both to predict emotion and sentiment.</p>
+  </div>
+
+  <div class="predict-layout">
+    <div class="upload-card">
+      <form id="predictForm" enctype="multipart/form-data">
+
+        <div class="upload-section">
+          <div class="section-label">Audio File <span class="req">*</span></div>
+          <div class="dropzone" id="audioDrop">
+            <div class="dz-content">
+              <div class="dz-icon">♪</div>
+              <p>Drop audio file or <label for="audioInput" class="dz-link">browse</label></p>
+              <p class="dz-hint">WAV · MP3 · FLAC · OGG · M4A</p>
+            </div>
+            <input type="file" id="audioInput" name="audio" accept=".wav,.mp3,.flac,.ogg,.m4a" hidden/>
+            <div class="dz-name" id="audioName"></div>
+          </div>
+        </div>
+
+        <div class="upload-section">
+          <div class="section-label">Video File <span class="req">*</span></div>
+          <div class="dropzone" id="videoDrop">
+            <div class="dz-content">
+              <div class="dz-icon">▶</div>
+              <p>Drop video file or <label for="videoInput" class="dz-link">browse</label></p>
+              <p class="dz-hint">FLV · MP4 · AVI · MOV · MKV</p>
+            </div>
+            <input type="file" id="videoInput" name="video" accept=".flv,.mp4,.avi,.mov,.mkv,.webm" hidden/>
+            <div class="dz-name" id="videoName"></div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-full" id="submitBtn">
+          <span id="submitText">Analyse Sentiment</span>
+          <span id="loadingSpinner" class="spinner hidden"></span>
+        </button>
+
+      </form>
+    </div>
+
+    <!-- Results -->
+    <div id="resultsCard" class="results-card hidden">
+
+      <div class="result-hero" id="resultHero">
+        <div class="result-emoji"     id="resultEmoji"></div>
+        <div class="result-sentiment" id="resultSentiment"></div>
+        <div class="result-emotion"   id="resultEmotion"></div>
+        <div class="result-conf"      id="resultConf"></div>
+      </div>
+
+      <div class="sentiment-bars">
+        <div class="bars-title">Sentiment probabilities</div>
+        <div id="sentimentBars"></div>
+      </div>
+
+      <div class="emotion-breakdown">
+        <div class="bars-title">Emotion breakdown</div>
+        <div id="emotionBars"></div>
+      </div>
+
+      <button class="btn btn-outline btn-full" id="resetBtn">Analyse another</button>
+    </div>
+
+    <div id="errorCard" class="error-card hidden">
+      <p id="errorMsg"></p>
+      <button class="btn btn-outline" onclick="hideAll()">Try again</button>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const SENT_COLORS = { Negative:'#e74c3c', Neutral:'#f39c12', Positive:'#27ae60' };
+const EMO_COLORS  = {
+  ANG:'#e74c3c', DIS:'#e67e22', FEA:'#9b59b6',
+  SAD:'#3498db', NEU:'#95a5a6', HAP:'#2ecc71'
+};
+
+// Dropzone setup
+function setupDrop(dropId, inputId, nameId) {
+  const drop  = document.getElementById(dropId);
+  const input = document.getElementById(inputId);
+  const name  = document.getElementById(nameId);
+
+  input.addEventListener('change', () => {
+    if (input.files[0]) {
+      name.textContent = '✓ ' + input.files[0].name;
+      drop.classList.add('filled');
+    }
+  });
+  ['dragover','dragenter'].forEach(e => drop.addEventListener(e, ev => {
+    ev.preventDefault(); drop.classList.add('drag-over');
+  }));
+  ['dragleave','dragend'].forEach(e => drop.addEventListener(e, () =>
+    drop.classList.remove('drag-over')));
+  drop.addEventListener('drop', ev => {
+    ev.preventDefault(); drop.classList.remove('drag-over');
+    if (ev.dataTransfer.files[0]) {
+      const dt = new DataTransfer();
+      dt.items.add(ev.dataTransfer.files[0]);
+      input.files = dt.files;
+      name.textContent = '✓ ' + ev.dataTransfer.files[0].name;
+      drop.classList.add('filled');
+    }
+  });
+}
+
+setupDrop('audioDrop', 'audioInput', 'audioName');
+setupDrop('videoDrop', 'videoInput', 'videoName');
+
+// Form submit
+document.getElementById('predictForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const audio = document.getElementById('audioInput').files[0];
+  const video = document.getElementById('videoInput').files[0];
+  if (!audio) { showError('Please upload an audio file.'); return; }
+  if (!video) { showError('Please upload a video file.'); return; }
+
+  setLoading(true);
+  hideAll();
+
+  const fd = new FormData();
+  fd.append('audio', audio);
+  fd.append('video', video);
+
+  try {
+    const res  = await fetch('/predict', { method:'POST', body:fd });
+    const data = await res.json();
+    data.error ? showError(data.error) : showResults(data);
+  } catch(err) {
+    showError('Server error: ' + err.message);
+  } finally {
+    setLoading(false);
+  }
+});
+
+function showResults(d) {
+  // Hero
+  document.getElementById('resultEmoji').textContent     = d.sentiment.emoji;
+  document.getElementById('resultSentiment').textContent = d.sentiment.name;
+  document.getElementById('resultEmotion').textContent   = d.emotion.name + ' (' + d.emotion.code + ')';
+  document.getElementById('resultConf').textContent      = 'Confidence: ' + d.sentiment.confidence + '%';
+  document.getElementById('resultHero').style.borderColor = d.sentiment.color;
+
+  // Sentiment bars
+  const sb = document.getElementById('sentimentBars');
+  sb.innerHTML = '';
+  Object.entries(d.sentiment_probs).forEach(([name, pct]) => {
+    sb.innerHTML += `
+      <div class="bar-row">
+        <span class="bar-label">${name}</span>
+        <div class="bar-bg">
+          <div class="bar-fill" style="width:${pct}%;background:${SENT_COLORS[name]}"></div>
+        </div>
+        <span class="bar-val">${pct}%</span>
+      </div>`;
+  });
+
+  // Emotion bars (top 6)
+  const eb = document.getElementById('emotionBars');
+  eb.innerHTML = '';
+  d.emotion_breakdown.forEach(emo => {
+    eb.innerHTML += `
+      <div class="bar-row">
+        <span class="bar-label">${emo.name}</span>
+        <div class="bar-bg">
+          <div class="bar-fill" style="width:${emo.prob}%;background:${EMO_COLORS[emo.code]}"></div>
+        </div>
+        <span class="bar-val">${emo.prob}%</span>
+      </div>`;
+  });
+
+  document.getElementById('resultsCard').classList.remove('hidden');
+  document.getElementById('resultsCard').scrollIntoView({behavior:'smooth'});
+}
+
+function showError(msg) {
+  document.getElementById('errorMsg').textContent = msg;
+  document.getElementById('errorCard').classList.remove('hidden');
+}
+
+function hideAll() {
+  document.getElementById('resultsCard').classList.add('hidden');
+  document.getElementById('errorCard').classList.add('hidden');
+}
+
+function setLoading(on) {
+  document.getElementById('submitBtn').disabled  = on;
+  document.getElementById('submitText').textContent = on ? 'Analysing...' : 'Analyse Sentiment';
+  document.getElementById('loadingSpinner').classList.toggle('hidden', !on);
+}
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  hideAll();
+  document.getElementById('predictForm').reset();
+  document.querySelectorAll('.filled').forEach(el => el.classList.remove('filled'));
+  document.querySelectorAll('.dz-name').forEach(el => el.textContent = '');
+  window.scrollTo({top:0, behavior:'smooth'});
+});
+</script>
+{% endblock %}
